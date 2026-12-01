@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ArenaConfig, OpenBattle, Tab } from './types'
-import { initialBattles, traders, you } from './data'
+import type { OpenBattle, Tab } from './types'
 import { Header } from './components/Header'
 import { BattleView } from './components/BattleView'
 import { PredictView } from './components/PredictView'
@@ -8,9 +7,9 @@ import { DuelPage } from './components/DuelPage'
 import { PositionsView } from './components/PositionsView'
 import { Arena } from './components/Arena'
 import { Toast } from './components/ui'
+import { useMarket } from './store'
+import { programError } from './chain'
 import './market.css'
-
-const CHALLENGERS = [traders.cipher, traders.delta, traders.nox, traders.zero, traders.alpha, traders.block]
 
 interface Route {
   tab: Tab
@@ -25,17 +24,12 @@ const parse = (hash: string): Route => {
 }
 
 export default function App() {
+  const market = useMarket()
   const [route, setRoute] = useState<Route>(() => parse(location.hash))
-  const [battles, setBattles] = useState(initialBattles)
-  const [connected, setConnected] = useState(false)
   const [toast, setToast] = useState('')
-  const [arena, setArena] = useState<{ cfg: ArenaConfig; run: number } | null>(null)
+  const [arenaId, setArenaId] = useState<string | null>(null)
   const timer = useRef(0)
-  const incoming = useRef(0)
-  const arenaOpen = useRef(false)
-  useEffect(() => {
-    arenaOpen.current = arena !== null
-  }, [arena])
+  const phases = useRef(new Map<string, string>())
 
   const notify = useCallback((msg: string) => {
     setToast(msg)
@@ -58,75 +52,70 @@ export default function App() {
     window.addEventListener('hashchange', onHash)
     return () => {
       window.removeEventListener('hashchange', onHash)
-      window.clearTimeout(incoming.current)
+      window.clearTimeout(timer.current)
     }
   }, [])
 
+  useEffect(() => {
+    for (const duel of market.duels) {
+      const before = phases.current.get(duel.id)
+      if (before === 'waiting' && duel.phase === 'upcoming' && duel.creator === market.address) setArenaId(duel.id)
+      phases.current.set(duel.id, duel.phase)
+    }
+  }, [market.address, market.duels])
+
   const needWallet = useCallback(() => {
-    if (connected) return true
+    if (market.connected) return true
     notify('Connect your wallet first')
     return false
-  }, [connected, notify])
+  }, [market.connected, notify])
 
-  const createBattle = (v: Pick<OpenBattle, 'market' | 'leverage' | 'entry' | 'durationMin'>) => {
+  const fail = (error: unknown) => notify(error instanceof Error ? error.message : programError(error))
+
+  const createBattle = async (v: Pick<OpenBattle, 'market' | 'leverage' | 'entry' | 'durationMin'>) => {
     if (!needWallet()) return false
-    const id = crypto.randomUUID()
-    setBattles((b) => [{ id, trader: you, rank: 241, wins: 0, losses: 0, status: 'open', mine: true, ...v }, ...b])
-    notify('Battlefield open. Waiting for a challenger…')
-    // demo: a random trader challenges you a few seconds later
-    window.clearTimeout(incoming.current)
-    incoming.current = window.setTimeout(() => {
-      if (arenaOpen.current) return
-      const challenger = CHALLENGERS[Math.floor(Math.random() * CHALLENGERS.length)]
-      setArena({ run: 0, cfg: { battleId: id, challenger, opponent: you, userIsChallenger: false, ...v } })
-    }, 5500)
-    return true
+    try {
+      await market.createDuel(v)
+      notify('Battlefield open. Waiting for a challenger…')
+      return true
+    } catch (error) {
+      fail(error)
+      return false
+    }
   }
 
   const challenge = (b: OpenBattle) => {
-    if (!needWallet()) return
-    setArena({
-      run: 0,
-      cfg: {
-        battleId: b.id,
-        challenger: you,
-        opponent: b.trader,
-        userIsChallenger: true,
-        market: b.market,
-        leverage: b.leverage,
-        entry: b.entry,
-        durationMin: b.durationMin,
-      },
-    })
+    if (!needWallet() || b.mine) return
+    setArenaId(b.id)
+  }
+
+  const toggleWallet = () => {
+    const run = market.connected ? market.disconnect() : market.connect()
+    void run
+      .then(() => notify(market.connected ? 'Wallet disconnected' : 'Wallet connected'))
+      .catch((error) => fail(error))
   }
 
   const { tab } = route
+  const arena = market.duels.find((d) => d.id === arenaId)
   return (
     <>
       <a className="skip" href="#main">
         Skip to content
       </a>
-      <Header
-        tab={tab}
-        onTab={go}
-        connected={connected}
-        onToggleWallet={() => {
-          setConnected((c) => !c)
-          notify(connected ? 'Wallet disconnected' : 'Wallet connected (demo, 1,000 USDC)')
-        }}
-      />
+      <Header tab={tab} onTab={go} onToggleWallet={toggleWallet} onFaucet={() => void market.faucet().then(() => notify('1,000 test USDC added')).catch(fail)} />
       <main id="main" className="page" key={route.duelId ?? tab}>
         <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
           {tab === 'arena' ? (
-            <BattleView battles={battles} onCreate={createBattle} onChallenge={challenge} />
+            <BattleView battles={market.battles} onCreate={createBattle} onChallenge={challenge} />
           ) : tab === 'positions' ? (
-            connected ? (
+            market.connected ? (
               <PositionsView notify={notify} />
             ) : (
               <div className="empty">
                 <h3>Connect your wallet</h3>
                 <p className="muted">Your bets, balance and winnings show up here once you connect.</p>
-                <button className="btn btn-primary" onClick={() => (setConnected(true), notify('Wallet connected (demo, 1,000 USDC)'))}>
+                <button className="btn btn-primary" onClick={toggleWallet}>
                   Connect wallet
                 </button>
               </div>
@@ -139,21 +128,26 @@ export default function App() {
         </div>
       </main>
       <Toast message={toast} />
-
       {arena && (
         <Arena
-          key={arena.run}
-          cfg={arena.cfg}
-          onAccepted={() => setBattles((all) => all.map((x) => (x.id === arena.cfg.battleId ? { ...x, status: 'matched' } : x)))}
-          onClose={(accepted) => {
-            if (accepted) setBattles((all) => all.filter((x) => x.id !== arena.cfg.battleId))
-            setArena(null)
+          duel={arena}
+          me={market.address}
+          mark={market.marks[arena.market]}
+          onAccept={async () => {
+            await market.acceptDuel(arena.id)
+            notify('Stake locked. Betting is open until the start.')
           }}
+          onStart={() => market.startDuel(arena.id)}
+          onSettle={() => market.settleDuel(arena.id)}
+          onError={fail}
+          onClose={() => setArenaId(null)}
           onRematch={() =>
-            setArena({
-              run: arena.run + 1,
-              cfg: { ...arena.cfg, battleId: undefined, userIsChallenger: true, challenger: you, opponent: arena.cfg.userIsChallenger ? arena.cfg.opponent : arena.cfg.challenger },
-            })
+            void createBattle({
+              market: arena.market,
+              leverage: arena.leverage,
+              entry: arena.stake,
+              durationMin: Math.round(arena.durationSec / 60),
+            }).then((ok) => ok && setArenaId(null))
           }
         />
       )}

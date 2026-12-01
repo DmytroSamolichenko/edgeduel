@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Zap } from 'lucide-react'
 import type { Duel } from '../types'
-import { money, money2, mult } from '../format'
-import { bettingOpen, MAX_BET, netMult, projectedPayout, sharePct } from '../market'
+import { money2, mult } from '../format'
+import { bettingOpen, netMult, projectedPayout, roomInPool, sharePct } from '../market'
 import { useMarket } from '../store'
 import { Avatar } from './ui'
 import { LockChip } from './duel'
@@ -16,7 +16,8 @@ interface Props {
 }
 
 export function BetPanel({ duel, needWallet, notify }: Props) {
-  const { placeBet, balance } = useMarket()
+  const { placeBet, balance, address } = useMarket()
+  const traderBlocked = address === duel.creator || address === duel.opponent
   const [pick, setPick] = useState<0 | 1>(0)
   const [stake, setStake] = useState('25')
   const [error, setError] = useState('')
@@ -28,11 +29,12 @@ export function BetPanel({ duel, needWallet, notify }: Props) {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!open || invalid || !needWallet()) return
-    const r = placeBet(duel.id, pick, amount)
-    if (!r.ok) return setError(r.error)
-    setError('')
-    notify(`Backed ${trader.name} for ${money2(amount)} at ${mult(r.mult)}`)
+    if (!open || invalid || traderBlocked || !needWallet()) return
+    void placeBet(duel.id, pick, amount).then((r) => {
+      if (!r.ok) return setError(r.error)
+      setError('')
+      notify(`Backed ${trader.name} for ${money2(amount)} at ${mult(r.mult)}`)
+    })
   }
 
   return (
@@ -78,7 +80,7 @@ export function BetPanel({ duel, needWallet, notify }: Props) {
               {q}
             </button>
           ))}
-          <button type="button" disabled={!open} onClick={() => setStake(String(Math.floor(Math.min(balance, MAX_BET))))}>
+          <button type="button" disabled={!open || traderBlocked} onClick={() => setStake(String(Math.floor(Math.min(balance, roomInPool(duel)))))}>
             Max
           </button>
         </div>
@@ -88,16 +90,16 @@ export function BetPanel({ duel, needWallet, notify }: Props) {
         Potential return <strong className="tnum">{money2(payout)}</strong>
         {!invalid && payout > 0 && <span className="tnum"> · {money2(payout - amount)} profit</span>}
       </p>
-      <p className="muted small">Your bet shifts the odds. The final payout depends on the pool when the duel ends. Max {money(MAX_BET)} per bet.</p>
+      <p className="muted small">Your bet shifts the odds. The final payout depends on the pool when the duel ends. The spectator pool caps at 10 duel banks.</p>
       {error && (
         <p className="error small" role="alert">
           {error}
         </p>
       )}
 
-      <button className="btn btn-primary btn-block" type="submit" disabled={!open || invalid}>
+      <button className="btn btn-primary btn-block" type="submit" disabled={!open || invalid || traderBlocked}>
         <Zap size={16} fill="currentColor" aria-hidden="true" />
-        <span>{open ? `Back ${trader.name}` : duel.phase === 'settled' ? 'Duel settled' : 'Betting closed'}</span>
+        <span>{traderBlocked ? 'Traders cannot bet this duel' : open ? `Back ${trader.name}` : duel.phase === 'settled' ? 'Duel settled' : 'Betting closed'}</span>
         {open && <span className="odds tnum">{mult(invalid ? netMult(duel, pick) : payout / amount)}</span>}
       </button>
     </form>

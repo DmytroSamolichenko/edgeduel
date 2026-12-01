@@ -52,6 +52,10 @@
   background: rgba(255, 107, 107, 0.12);
   color: var(--down);
 }
+.pill-refunded {
+  background: var(--surface-3);
+  color: var(--muted);
+}
 
 /* ---- duel card ---- */
 .duel-top {

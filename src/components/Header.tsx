@@ -5,17 +5,16 @@ import { useMarket } from '../store'
 import { betStatus } from '../market'
 import { money } from '../format'
 
-export const DEMO_ADDRESS = '7xKXq3…9fQ2'
-
 interface Props {
   tab: Tab
   onTab: (t: Tab) => void
-  connected: boolean
   onToggleWallet: () => void
+  onFaucet: () => void
 }
 
-export function Header({ tab, onTab, connected, onToggleWallet }: Props) {
-  const { bets, duels, balance } = useMarket()
+export function Header({ tab, onTab, onToggleWallet, onFaucet }: Props) {
+  const { bets, duels, balance, connected, address } = useMarket()
+  const short = address ? `${address.slice(0, 4)}…${address.slice(-4)}` : ''
   const claimable = bets.filter((b) => !b.claimed && b.payout).length
   const open = bets.filter((b) => {
     const d = duels.find((x) => x.id === b.duelId)
@@ -58,14 +57,18 @@ export function Header({ tab, onTab, connected, onToggleWallet }: Props) {
         </nav>
 
         <div className="header-actions">
-          {connected && <span className="chip-btn chain balance tnum" title="Demo USDC balance">{money(Math.floor(balance))}</span>}
+          {connected && (
+            <button className="chip-btn chain balance tnum" title="Mint test USDC" onClick={onFaucet}>
+              {money(Math.floor(balance))}
+            </button>
+          )}
           <button
             className={`btn btn-primary ${connected ? 'is-connected' : ''}`}
             onClick={onToggleWallet}
-            aria-label={connected ? `Wallet ${DEMO_ADDRESS}, click to disconnect` : 'Connect wallet'}
+            aria-label={connected ? `Wallet ${short}, click to disconnect` : 'Connect wallet'}
           >
             <Wallet size={16} />
-            <span>{connected ? DEMO_ADDRESS : 'Connect wallet'}</span>
+            <span>{connected ? short : 'Connect wallet'}</span>
           </button>
         </div>
       </div>

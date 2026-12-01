@@ -16,7 +16,7 @@ const shortMoney = (n: number) => (n >= 1000 ? `$${n / 1000}K` : `$${n}`)
 interface Props {
   open: boolean
   onClose: () => void
-  onSubmit: (v: Values) => void
+  onSubmit: (v: Values) => boolean | Promise<boolean>
 }
 
 export function CreateBattleDialog({ open, onClose, onSubmit }: Props) {
@@ -29,7 +29,7 @@ export function CreateBattleDialog({ open, onClose, onSubmit }: Props) {
   useLockedDialog(open, ref)
 
   const pool = entry * 2
-  const prize = pool * (1 - FEE)
+  const prize = pool
 
   return (
     <dialog
@@ -43,7 +43,7 @@ export function CreateBattleDialog({ open, onClose, onSubmit }: Props) {
         method="dialog"
         onSubmit={(e) => {
           e.preventDefault()
-          onSubmit({ market, leverage, entry, durationMin })
+          void Promise.resolve(onSubmit({ market, leverage, entry, durationMin }))
         }}
       >
         <header className="dialog-head">
@@ -92,7 +92,7 @@ export function CreateBattleDialog({ open, onClose, onSubmit }: Props) {
             <dd className="up">{money(prize)}</dd>
           </div>
           <div>
-            <dt>Platform fee</dt>
+            <dt>Spectator fee</dt>
             <dd>{Math.round(FEE * 100)}%</dd>
           </div>
         </dl>

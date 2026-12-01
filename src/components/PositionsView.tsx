@@ -17,7 +17,7 @@ export function PositionsView({ notify }: { notify: (m: string) => void }) {
     .map((r) => ({ ...r, st: betStatus(r.d, r.b), val: betValue(r.d, r.b) }))
 
   const open = rows.filter((r) => r.st === 'open')
-  const claimable = rows.filter((r) => r.st === 'won' && !r.b.claimed)
+  const claimable = rows.filter((r) => (r.st === 'won' || r.st === 'refunded') && !r.b.claimed && r.val > 0)
   const claimSum = claimable.reduce((a, r) => a + r.val, 0)
   const openStake = open.reduce((a, r) => a + r.b.stake, 0)
   const openValue = open.reduce((a, r) => a + r.val, 0)
@@ -61,8 +61,9 @@ export function PositionsView({ notify }: { notify: (m: string) => void }) {
           <button
             className="btn btn-primary"
             onClick={() => {
-              claimAll()
-              notify(`Claimed ${money2(claimSum)} to your wallet`)
+              void claimAll()
+                .then(() => notify(`Claimed ${money2(claimSum)} to your wallet`))
+                .catch((error: unknown) => notify(error instanceof Error ? error.message : 'Claim failed'))
             }}
           >
             Claim all
@@ -108,19 +109,20 @@ export function PositionsView({ notify }: { notify: (m: string) => void }) {
                 </div>
               </dl>
               <div className="pos-end">
-                <span className={`pill pill-${st}`}>{st === 'open' ? 'Open' : st === 'won' ? 'Won' : 'Lost'}</span>
-                {st === 'won' && !b.claimed && (
+                <span className={`pill pill-${st}`}>{st === 'open' ? 'Open' : st === 'won' ? 'Won' : st === 'refunded' ? 'Refunded' : 'Lost'}</span>
+                {(st === 'won' || st === 'refunded') && !b.claimed && (
                   <button
                     className="btn btn-primary btn-sm"
                     onClick={() => {
-                      claim(b.id)
-                      notify(`Claimed ${money2(val)} to your wallet`)
+                      void claim(b.id)
+                        .then(() => notify(`Claimed ${money2(val)} to your wallet`))
+                        .catch((error: unknown) => notify(error instanceof Error ? error.message : 'Claim failed'))
                     }}
                   >
                     Claim
                   </button>
                 )}
-                {st === 'won' && b.claimed && <span className="muted small">Claimed</span>}
+                {(st === 'won' || st === 'refunded') && b.claimed && <span className="muted small">Claimed</span>}
                 <a className="duel-link" href={`#duel/${d.id}`} aria-label={`Open duel ${d.sides[0].name} vs ${d.sides[1].name}`}>
                   Duel <ArrowUpRight size={14} aria-hidden="true" />
                 </a>

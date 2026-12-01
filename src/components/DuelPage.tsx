@@ -43,7 +43,7 @@ export function DuelPage({ id, needWallet, notify }: Props) {
             {d.sides[0].name} <span>vs</span> {d.sides[1].name}
           </h1>
           <p className="muted">
-            {d.market} / USDC · {Math.round(d.durationSec / 60)} min session ·{' '}
+            {d.market} / USDC · {Math.round(d.durationSec / 60)} min session · {money(d.stake)} each ·{' '}
             <span className="inline-eye">
               <Eye size={13} aria-hidden="true" /> <span className="tnum">{d.viewers}</span> watching
             </span>
@@ -151,7 +151,7 @@ export function DuelPage({ id, needWallet, notify }: Props) {
               <li>All bets go into one pool per duel.</li>
               <li>If your trader wins you take a share of the whole pool, in proportion to your stake. A 5% fee is taken first.</li>
               <li>Backing the less popular trader pays more, but the odds shift with every bet.</li>
-              <li>Betting closes {Math.round(LOCK_AT * 100)}% into the session. Results come from verifiable PnL.</li>
+              <li>Betting closes when the session starts. Results come from verifiable Pyth prices.</li>
             </ul>
           </div>
         </aside>
@@ -162,7 +162,7 @@ export function DuelPage({ id, needWallet, notify }: Props) {
 
 function Fighter({ d, i }: { d: Duel; i: 0 | 1 }) {
   const t = d.sides[i]
-  const s = traderStats[t.id]
+  const s = traderStats[t.id] ?? { rank: 0, winRate: 0, avgPnl: 0, streak: 0, battles: 0 }
   const lead = leader(d) === i && d.phase === 'live'
   const won = d.winner === i
   return (
@@ -228,7 +228,15 @@ function Timeline({ d }: { d: Duel }) {
 }
 
 function ResultBanner({ d }: { d: Duel }) {
-  const w = d.winner ?? 0
+  if (d.draw || d.winner === null) {
+    return (
+      <div className="result-banner" role="status">
+        <Crown size={20} aria-hidden="true" />
+        <p>Draw. Equity finished within a cent, so every stake and bet is refunded and the fee is zero.</p>
+      </div>
+    )
+  }
+  const w = d.winner
   return (
     <div className="result-banner" role="status">
       <Crown size={20} aria-hidden="true" />

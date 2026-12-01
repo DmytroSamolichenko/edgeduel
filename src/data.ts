@@ -54,7 +54,15 @@ const duel = (d: Partial<Duel> & Pick<Duel, 'id' | 'market' | 'durationSec' | 's
     probHist: flat(6, Math.round((d.pools[0] / total) * 1000) / 10),
     viewers: 100,
     winner: null,
+    draw: false,
     feed: [],
+    stake: 25,
+    leverage: 10,
+    entryPrice: 0,
+    pnlUsd: [0, 0],
+    creator: d.sides[0].id,
+    opponent: d.sides[1].id,
+    startTs: 0,
     ...d,
   }
 }

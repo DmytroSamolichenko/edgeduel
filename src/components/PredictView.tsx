@@ -32,13 +32,13 @@ export function PredictView({ needWallet, notify }: Props) {
   const [status, setStatus] = useState<StatusFilter>('active')
   const [sort, setSort] = useState<PredictSort>('trending')
 
-  const active = duels.filter((d) => d.phase !== 'settled')
+  const active = duels.filter((d) => d.phase === 'live' || d.phase === 'upcoming')
   const live = active.filter((d) => d.phase === 'live').length
   const pool = active.reduce((a, d) => a + totalPool(d), 0)
   const volume = duels.reduce((a, d) => a + totalPool(d), 0)
 
   const shown = (() => {
-    const list = duels.filter((d) => (status === 'active' ? d.phase !== 'settled' : d.phase === status))
+    const list = duels.filter((d) => (status === 'active' ? d.phase === 'live' || d.phase === 'upcoming' : d.phase === status))
     if (status === 'settled') return list.reverse().slice(0, 6)
     const by = {
       trending: (a: Duel, b: Duel) => b.viewers - a.viewers,
@@ -81,7 +81,7 @@ export function PredictView({ needWallet, notify }: Props) {
             <h2 id="live-h">
               Duels <span className="pill pill-live">{live} live</span>
             </h2>
-            <p className="muted">Odds move as money comes in. Betting closes a quarter of the way through each session.</p>
+            <p className="muted">Odds move as money comes in. Betting closes when the duel starts.</p>
           </div>
         </div>
 
@@ -154,7 +154,7 @@ function DuelCard({ d, needWallet, notify }: { d: Duel; needWallet: () => boolea
             <Avatar trader={t} size={40} />
             <div>
               <strong>{t.name}</strong>
-              <span className="muted">Rank #{traderStats[t.id].rank}</span>
+              <span className="muted">{traderStats[t.id] ? `Rank #${traderStats[t.id].rank}` : 'Devnet wallet'}</span>
             </div>
             <PnlText v={d.pnl[i]} className="duel-pnl" />
           </div>

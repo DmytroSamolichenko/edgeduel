@@ -1,0 +1,18 @@
+[toolchain]
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+edgeduel = "5N3GDRNtZDYxVQZSVeej7YduiUqfJCQa1p3SQWri8HAB"
+
+[programs.devnet]
+edgeduel = "5N3GDRNtZDYxVQZSVeej7YduiUqfJCQa1p3SQWri8HAB"
+
+[provider]
+cluster = "devnet"
+wallet = "~/.config/solana/id.json"
+
+[scripts]
+test = "npx tsx tests/edgeduel.ts"

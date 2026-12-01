@@ -1,25 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
-
-const TICK_MS = 250
+import { virtualPnl } from './equity'
 
 export interface DuelState {
   tick: number
-  /** live PnL in USDC for [player 0, player 1] */
   pnl: [number, number]
   hist: [number[], number[]]
-  /** last tick-to-tick change, used for flash direction */
   delta: [number, number]
   leader: 0 | 1 | null
   leadChanges: number
   lastLeadChangeTick: number
-  liquidated: 0 | 1 | null
+  liquidated: null
   done: boolean
 }
 
 interface Cfg {
-  durationMin: number
   leverage: number
-  entry: number
+  margin: number
+  entryPrice: number
+  mark: number
+  signs: [number, number]
+  startTs: number
+  endTs: number
+  settled: boolean
 }
 
 const fresh = (): DuelState => ({
@@ -34,59 +36,47 @@ const fresh = (): DuelState => ({
   done: false,
 })
 
-/**
- * Simulated head-to-head PnL feed. Demo time is compressed: a 10 minute battle
- * plays in ~25s and a 1 hour battle in ~50s, while the shown clock stays in
- * battle time. Replace with a websocket/price feed later.
- */
-export function useDuelSim(running: boolean, cfg: Cfg) {
-  const realSeconds = Math.min(50, 20 + cfg.durationMin * 0.5)
-  const totalTicks = Math.round((realSeconds * 1000) / TICK_MS)
+/** Equity from the shared margin and the Pyth mark. Replaces the old random walk. */
+export function useDuelSim(active: boolean, cfg: Cfg) {
   const [state, setState] = useState<DuelState>(fresh)
+  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
   const ref = useRef(state)
-  const [bias] = useState<[number, number]>(() => [Math.random() - 0.5, Math.random() - 0.5])
 
   useEffect(() => {
-    if (!running) return
-    // amplitude chosen so a full run ends around +/-16% of entry at 10x
-    const target = cfg.entry * 0.16 * Math.sqrt(cfg.leverage / 10)
-    const amp = target / (0.2887 * Math.sqrt(totalTicks))
-
-    const id = window.setInterval(() => {
-      const s = ref.current
-      if (s.done) return
-      const tick = s.tick + 1
-      const pnl: [number, number] = [s.pnl[0], s.pnl[1]]
-      const delta: [number, number] = [0, 0]
-      let liquidated: 0 | 1 | null = null
-      for (const i of [0, 1] as const) {
-        const inc = (Math.random() - 0.5) * amp + bias[i] * amp * 0.15
-        const next = Math.max(-cfg.entry, pnl[i] + inc)
-        delta[i] = next - pnl[i]
-        pnl[i] = next
-        if (next <= -cfg.entry) liquidated = i
-      }
-      const diff = pnl[0] - pnl[1]
-      const leader: 0 | 1 | null = Math.abs(diff) < 0.005 ? s.leader : diff > 0 ? 0 : 1
-      const flipped = s.leader !== null && leader !== null && leader !== s.leader
-      const next: DuelState = {
-        tick,
-        pnl,
-        hist: [[...s.hist[0], pnl[0]], [...s.hist[1], pnl[1]]],
-        delta,
-        leader,
-        leadChanges: s.leadChanges + (flipped ? 1 : 0),
-        lastLeadChangeTick: flipped ? tick : s.lastLeadChangeTick,
-        liquidated,
-        done: tick >= totalTicks || liquidated !== null,
-      }
-      ref.current = next
-      setState(next)
-    }, TICK_MS)
+    const id = window.setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000)
     return () => window.clearInterval(id)
-  }, [running, cfg.entry, cfg.leverage, totalTicks, bias])
+  }, [])
 
-  const progress = Math.min(1, state.tick / totalTicks)
-  const remainingSec = Math.round(cfg.durationMin * 60 * (1 - progress))
-  return { ...state, totalTicks, progress, remainingSec }
+  const sign0 = cfg.signs[0]
+  const sign1 = cfg.signs[1]
+  useEffect(() => {
+    if (!active) return
+    const pnl: [number, number] = [
+      virtualPnl(sign0, cfg.leverage, cfg.entryPrice, cfg.mark),
+      virtualPnl(sign1, cfg.leverage, cfg.entryPrice, cfg.mark),
+    ]
+    const prev = ref.current
+    const delta: [number, number] = [pnl[0] - prev.pnl[0], pnl[1] - prev.pnl[1]]
+    const diff = pnl[0] - pnl[1]
+    const leader: 0 | 1 | null = Math.abs(diff) < 0.01 ? null : diff > 0 ? 0 : 1
+    const flipped = prev.leader !== null && leader !== null && leader !== prev.leader
+    const next: DuelState = {
+      tick: prev.tick + 1,
+      pnl,
+      hist: [[...prev.hist[0], pnl[0]].slice(-400), [...prev.hist[1], pnl[1]].slice(-400)],
+      delta,
+      leader,
+      leadChanges: prev.leadChanges + (flipped ? 1 : 0),
+      lastLeadChangeTick: flipped ? prev.tick + 1 : prev.lastLeadChangeTick,
+      liquidated: null,
+      done: cfg.settled || (cfg.endTs > 0 && now >= cfg.endTs),
+    }
+    ref.current = next
+    setState(next)
+  }, [active, cfg.entryPrice, cfg.endTs, cfg.leverage, cfg.mark, cfg.settled, sign0, sign1, now])
+
+  const span = Math.max(1, cfg.endTs - cfg.startTs)
+  const progress = cfg.startTs > 0 ? Math.min(1, Math.max(0, (now - cfg.startTs) / span)) : 0
+  const remainingSec = cfg.endTs > 0 ? Math.max(0, cfg.endTs - now) : Math.round(span)
+  return { ...state, totalTicks: Math.max(state.hist[0].length - 1, 1), progress, remainingSec, now }
 }

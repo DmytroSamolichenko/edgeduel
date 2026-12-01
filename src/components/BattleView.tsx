@@ -18,7 +18,7 @@ const ENTRY_OPTIONS = [
 
 interface Props {
   battles: OpenBattle[]
-  onCreate: (b: Pick<OpenBattle, 'market' | 'leverage' | 'entry' | 'durationMin'>) => void
+  onCreate: (b: Pick<OpenBattle, 'market' | 'leverage' | 'entry' | 'durationMin'>) => boolean | Promise<boolean>
   onChallenge: (b: OpenBattle) => void
 }
 
@@ -142,9 +142,10 @@ export function BattleView({ battles, onCreate, onChallenge }: Props) {
       <CreateBattleDialog
         open={creating}
         onClose={() => setCreating(false)}
-        onSubmit={(v) => {
-          onCreate(v)
-          setCreating(false)
+        onSubmit={async (v) => {
+          const ok = await onCreate(v)
+          if (ok) setCreating(false)
+          return ok
         }}
       />
     </>

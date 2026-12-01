@@ -2,7 +2,7 @@ export type Market = 'ETH' | 'BTC' | 'SOL'
 export type MarketFilter = 'ALL' | Market
 export type Tab = 'predict' | 'arena' | 'positions'
 export type PredictSort = 'trending' | 'ending' | 'pool'
-export type DuelPhase = 'upcoming' | 'live' | 'settled'
+export type DuelPhase = 'waiting' | 'upcoming' | 'live' | 'settled'
 
 export type TraderIcon = 'paw' | 'steps' | 'moon' | 'slash' | 'rocket' | 'dice' | 'target' | 'hammer' | 'waves' | 'atom' | 'user'
 
@@ -78,7 +78,15 @@ export interface Duel {
   probHist: number[]
   viewers: number
   winner: 0 | 1 | null
+  draw: boolean
   feed: FeedItem[]
+  stake: number
+  leverage: number
+  entryPrice: number
+  pnlUsd: [number, number]
+  creator: string
+  opponent: string
+  startTs: number
 }
 
 export interface Bet {

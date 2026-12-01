@@ -1,0 +1,18 @@
+{
+  "address": "5N3GDRNtZDYxVQZSVeej7YduiUqfJCQa1p3SQWri8HAB",
+  "metadata": {
+    "name": "edgeduel",
+    "version": "0.1.0",
+    "spec": "0.1.0"
+  },
+  "instructions": [
+    { "name": "initialize", "discriminator": [175, 175, 109, 31, 13, 152, 155, 237], "accounts": ["payer", "config", "mint", "mintAuthority", "tokenProgram", "systemProgram"], "args": [] },
+    { "name": "faucet", "discriminator": [0, 98, 59, 30, 144, 142, 113, 12], "accounts": ["user", "config", "mint", "mintAuthority", "userAta", "tokenProgram", "associatedTokenProgram", "systemProgram"], "args": [] },
+    { "name": "create_duel", "discriminator": [49, 28, 93, 11, 75, 242, 69, 165], "accounts": ["creator", "config", "duel", "escrow", "mint", "creatorAta", "tokenProgram", "associatedTokenProgram", "systemProgram"], "args": ["stake", "market", "leverage", "durationSec"] },
+    { "name": "accept", "discriminator": [65, 150, 70, 216, 133, 6, 107, 4], "accounts": ["opponent", "duel", "config", "mint", "escrow", "opponentAta", "tokenProgram", "associatedTokenProgram", "systemProgram"], "args": ["stake"] },
+    { "name": "bet", "discriminator": [94, 203, 166, 126, 20, 243, 169, 82], "accounts": ["bettor", "duel", "bet", "config", "mint", "escrow", "bettorAta", "tokenProgram", "associatedTokenProgram", "systemProgram"], "args": ["amount", "side"] },
+    { "name": "start", "discriminator": [62, 15, 117, 236, 47, 1, 89, 139], "accounts": ["caller", "duel", "priceUpdate"], "args": [] },
+    { "name": "settle", "discriminator": [175, 42, 185, 87, 144, 131, 102, 212], "accounts": ["caller", "duel", "creator", "opponent", "priceUpdate", "mint", "escrow", "creatorAta", "opponentAta", "tokenProgram", "associatedTokenProgram", "systemProgram"], "args": [] },
+    { "name": "claim", "discriminator": [62, 198, 214, 193, 213, 159, 108, 210], "accounts": ["bettor", "duel", "bet", "config", "mint", "escrow", "bettorAta", "tokenProgram", "associatedTokenProgram", "systemProgram"], "args": [] }
+  ]
+}
