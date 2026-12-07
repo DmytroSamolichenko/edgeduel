@@ -46,7 +46,7 @@ pub fn handler(ctx: Context<Accept>, stake: u64) -> Result<()> {
 
     token::transfer(
         CpiContext::new(
-            ctx.accounts.token_program.to_account_info(),
+            ctx.accounts.token_program.key(),
             Transfer {
                 from: ctx.accounts.opponent_ata.to_account_info(),
                 to: ctx.accounts.escrow.to_account_info(),

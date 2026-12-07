@@ -79,34 +79,63 @@ pub fn handler(ctx: Context<Settle>) -> Result<()> {
     let (equity_a, equity_b) = equities(margin, leverage, entry, mark)?;
 
     let seeds: &[&[u8]] = &[b"duel", creator_key.as_ref(), nonce.as_ref(), &[bump]];
-    let (winner, status) = {
-        let transfer = |to: AccountInfo, amount: u64| {
-            token::transfer(
-                CpiContext::new_with_signer(
-                    ctx.accounts.token_program.to_account_info(),
-                    Transfer {
-                        from: ctx.accounts.escrow.to_account_info(),
-                        to,
-                        authority: ctx.accounts.duel.to_account_info(),
-                    },
-                    &[seeds],
-                ),
-                amount,
-            )
-        };
-        if is_draw(equity_a, equity_b) {
-            transfer(ctx.accounts.creator_ata.to_account_info(), stake)?;
-            transfer(ctx.accounts.opponent_ata.to_account_info(), stake)?;
-            (255u8, DuelStatus::Drawn)
-        } else if equity_a > equity_b {
-            let bank = stake.checked_mul(2).ok_or(error!(ErrorCode::Overflow))?;
-            transfer(ctx.accounts.creator_ata.to_account_info(), bank)?;
-            (0u8, DuelStatus::Settled)
-        } else {
-            let bank = stake.checked_mul(2).ok_or(error!(ErrorCode::Overflow))?;
-            transfer(ctx.accounts.opponent_ata.to_account_info(), bank)?;
-            (1u8, DuelStatus::Settled)
-        }
+    let token_program = ctx.accounts.token_program.key();
+    let (winner, status) = if is_draw(equity_a, equity_b) {
+        token::transfer(
+            CpiContext::new_with_signer(
+                token_program,
+                Transfer {
+                    from: ctx.accounts.escrow.to_account_info(),
+                    to: ctx.accounts.creator_ata.to_account_info(),
+                    authority: ctx.accounts.duel.to_account_info(),
+                },
+                &[seeds],
+            ),
+            stake,
+        )?;
+        token::transfer(
+            CpiContext::new_with_signer(
+                token_program,
+                Transfer {
+                    from: ctx.accounts.escrow.to_account_info(),
+                    to: ctx.accounts.opponent_ata.to_account_info(),
+                    authority: ctx.accounts.duel.to_account_info(),
+                },
+                &[seeds],
+            ),
+            stake,
+        )?;
+        (255u8, DuelStatus::Drawn)
+    } else if equity_a > equity_b {
+        let bank = stake.checked_mul(2).ok_or(error!(ErrorCode::Overflow))?;
+        token::transfer(
+            CpiContext::new_with_signer(
+                token_program,
+                Transfer {
+                    from: ctx.accounts.escrow.to_account_info(),
+                    to: ctx.accounts.creator_ata.to_account_info(),
+                    authority: ctx.accounts.duel.to_account_info(),
+                },
+                &[seeds],
+            ),
+            bank,
+        )?;
+        (0u8, DuelStatus::Settled)
+    } else {
+        let bank = stake.checked_mul(2).ok_or(error!(ErrorCode::Overflow))?;
+        token::transfer(
+            CpiContext::new_with_signer(
+                token_program,
+                Transfer {
+                    from: ctx.accounts.escrow.to_account_info(),
+                    to: ctx.accounts.opponent_ata.to_account_info(),
+                    authority: ctx.accounts.duel.to_account_info(),
+                },
+                &[seeds],
+            ),
+            bank,
+        )?;
+        (1u8, DuelStatus::Settled)
     };
 
     let duel = &mut ctx.accounts.duel;

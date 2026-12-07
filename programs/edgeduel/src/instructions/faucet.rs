@@ -34,7 +34,7 @@ pub fn handler(ctx: Context<Faucet>) -> Result<()> {
     let seeds: &[&[u8]] = &[b"mint-authority", &[bump]];
     token::mint_to(
         CpiContext::new_with_signer(
-            ctx.accounts.token_program.to_account_info(),
+            ctx.accounts.token_program.key(),
             MintTo {
                 mint: ctx.accounts.mint.to_account_info(),
                 to: ctx.accounts.user_ata.to_account_info(),

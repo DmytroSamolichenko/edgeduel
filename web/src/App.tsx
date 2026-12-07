@@ -7,7 +7,8 @@ import { DuelPage } from './components/DuelPage'
 import { PositionsView } from './components/PositionsView'
 import { Arena } from './components/Arena'
 import { Toast } from './components/ui'
-import { useMarket } from './store'
+import { useMarket, type WalletChoice } from './store'
+import { WalletDialog } from './components/WalletDialog'
 import { programError } from './chain'
 import './market.css'
 
@@ -28,6 +29,7 @@ export default function App() {
   const [route, setRoute] = useState<Route>(() => parse(location.hash))
   const [toast, setToast] = useState('')
   const [arenaId, setArenaId] = useState<string | null>(null)
+  const [walletOpen, setWalletOpen] = useState(false)
   const timer = useRef(0)
   const phases = useRef(new Map<string, string>())
 
@@ -85,15 +87,20 @@ export default function App() {
   }
 
   const challenge = (b: OpenBattle) => {
-    if (!needWallet() || b.mine) return
     setArenaId(b.id)
   }
 
   const toggleWallet = () => {
-    const run = market.connected ? market.disconnect() : market.connect()
-    void run
-      .then(() => notify(market.connected ? 'Wallet disconnected' : 'Wallet connected'))
-      .catch((error) => fail(error))
+    if (market.connected) {
+      void market.disconnect().then(() => notify('Wallet disconnected')).catch(fail)
+      return
+    }
+    setWalletOpen(true)
+  }
+
+  const chooseWallet = (name: WalletChoice) => {
+    setWalletOpen(false)
+    void market.connect(name).then(() => notify(`${name} connected`)).catch(fail)
   }
 
   const { tab } = route
@@ -104,6 +111,7 @@ export default function App() {
         Skip to content
       </a>
       <Header tab={tab} onTab={go} onToggleWallet={toggleWallet} onFaucet={() => void market.faucet().then(() => notify('1,000 test USDC added')).catch(fail)} />
+      <WalletDialog open={walletOpen} onClose={() => setWalletOpen(false)} onChoose={chooseWallet} />
       <main id="main" className="page" key={route.duelId ?? tab}>
         <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
           {tab === 'arena' ? (
@@ -134,6 +142,7 @@ export default function App() {
           me={market.address}
           mark={market.marks[arena.market]}
           onAccept={async () => {
+            if (!needWallet()) return
             await market.acceptDuel(arena.id)
             notify('Stake locked. Betting is open until the start.')
           }}

@@ -901,6 +901,14 @@ img {
   display: grid;
   gap: 18px;
 }
+.wallet-choices {
+  display: grid;
+  gap: 10px;
+}
+.wallet-choice {
+  width: 100%;
+  justify-content: space-between;
+}
 .dialog-head {
   display: flex;
   justify-content: space-between;
@@ -1065,7 +1073,7 @@ img {
 .cta-wrap {
   display: flex;
   justify-content: center;
-  margin-bottom: clamp(36px, 6vw, 56px);
+  margin-bottom: 20px;
 }
 .btn-battlefield {
   position: relative;

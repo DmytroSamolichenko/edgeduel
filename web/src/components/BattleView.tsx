@@ -57,33 +57,6 @@ export function BattleView({ battles, onCreate, onChallenge }: Props) {
         </button>
       </div>
 
-      <section className="hero">
-        <AmbientBolt />
-        <AmbientBolt className="alt" delay={6} />
-        <Eyebrow>The trading arena</Eyebrow>
-        <h1 className="display">
-          Trade head-to-head.
-          <br />
-          <span>Prove your edge.</span>
-        </h1>
-        <p className="lede">Challenge another trader. Same market, same time. Highest return takes the pool.</p>
-
-        <dl className="stats">
-          <div>
-            <dd>{Math.round(played).toLocaleString('en-US')}</dd>
-            <dt>Battles played</dt>
-          </div>
-          <div>
-            <dd>{compactMoney(volume)}</dd>
-            <dt>Volume</dt>
-          </div>
-          <div className="stat-live">
-            <dd>{Math.round(live)}</dd>
-            <dt>Live now</dt>
-          </div>
-        </dl>
-      </section>
-
       <section aria-labelledby="open-h">
         <div className="section-head">
           <div>
@@ -137,6 +110,33 @@ export function BattleView({ battles, onCreate, onChallenge }: Props) {
             </div>
           </div>
         )}
+      </section>
+
+      <section className="hero">
+        <AmbientBolt />
+        <AmbientBolt className="alt" delay={6} />
+        <Eyebrow>The trading arena</Eyebrow>
+        <h1 className="display">
+          Trade head-to-head.
+          <br />
+          <span>Prove your edge.</span>
+        </h1>
+        <p className="lede">Challenge another trader. Same market, same time. Highest return takes the pool.</p>
+
+        <dl className="stats">
+          <div>
+            <dd>{Math.round(played).toLocaleString('en-US')}</dd>
+            <dt>Battles played</dt>
+          </div>
+          <div>
+            <dd>{compactMoney(volume)}</dd>
+            <dt>Volume</dt>
+          </div>
+          <div className="stat-live">
+            <dd>{Math.round(live)}</dd>
+            <dt>Live now</dt>
+          </div>
+        </dl>
       </section>
 
       <CreateBattleDialog
@@ -193,8 +193,8 @@ function BattleCard({ b, onChallenge }: { b: OpenBattle; onChallenge: () => void
         </div>
       </dl>
 
-      <button className="btn btn-block" disabled={matched || b.mine} onClick={onChallenge}>
-        {matched ? 'Battle locked in' : b.mine ? 'Waiting for a challenger…' : `Challenge · stake ${money(b.entry)}`}
+      <button className="btn btn-block" disabled={matched} onClick={onChallenge}>
+        {matched ? 'Battle locked in' : b.mine ? 'View battlefield' : `Challenge · stake ${money(b.entry)}`}
       </button>
     </article>
   )

@@ -32,13 +32,13 @@ export function PredictView({ needWallet, notify }: Props) {
   const [status, setStatus] = useState<StatusFilter>('active')
   const [sort, setSort] = useState<PredictSort>('trending')
 
-  const active = duels.filter((d) => d.phase === 'live' || d.phase === 'upcoming')
+  const active = duels.filter((d) => d.phase === 'live' || d.phase === 'upcoming' || d.phase === 'waiting')
   const live = active.filter((d) => d.phase === 'live').length
   const pool = active.reduce((a, d) => a + totalPool(d), 0)
   const volume = duels.reduce((a, d) => a + totalPool(d), 0)
 
   const shown = (() => {
-    const list = duels.filter((d) => (status === 'active' ? d.phase === 'live' || d.phase === 'upcoming' : d.phase === status))
+    const list = duels.filter((d) => (status === 'active' ? d.phase === 'live' || d.phase === 'upcoming' || d.phase === 'waiting' : d.phase === status))
     if (status === 'settled') return list.reverse().slice(0, 6)
     const by = {
       trending: (a: Duel, b: Duel) => b.viewers - a.viewers,
@@ -170,7 +170,7 @@ function DuelCard({ d, needWallet, notify }: { d: Duel; needWallet: () => boolea
         </div>
         <div className="right">
           <dt>Prize pool</dt>
-          <dd className="tnum">{money(totalPool(d))}</dd>
+          <dd className="tnum">{money(totalPool(d) || d.stake * 2)}</dd>
         </div>
       </dl>
 

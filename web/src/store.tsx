@@ -42,6 +42,8 @@ interface Failure {
   error: string
 }
 
+export type WalletChoice = 'Phantom' | 'Solflare'
+
 interface Ctx {
   duels: Duel[]
   battles: OpenBattle[]
@@ -49,7 +51,7 @@ interface Ctx {
   balance: number
   connected: boolean
   address: string
-  connect: () => Promise<void>
+  connect: (name: WalletChoice) => Promise<void>
   disconnect: () => Promise<void>
   placeBet: (duelId: string, side: 0 | 1, stake: number) => Promise<Result | Failure>
   claim: (betId: string) => Promise<void>
@@ -108,7 +110,7 @@ function mapDuel(raw: RawDuel, marks: Record<Market, number>, bets: RawBet[], wa
     market,
     durationSec: Number(raw.duration),
     elapsedSec: phase === 'live' || phase === 'settled' ? Math.max(0, now - start) : 0,
-    startsInSec: phase === 'upcoming' ? Math.max(0, start - now) : 0,
+    startsInSec: phase === 'upcoming' ? Math.max(0, start - now) : phase === 'waiting' ? Number(raw.duration) : 0,
     phase,
     sides: [creator, opponent],
     pools,
@@ -141,15 +143,17 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
   const address = wallet.publicKey?.toBase58() ?? ''
 
   const refresh = useCallback(async () => {
-    const [rows, betRows, nextMarks] = await Promise.all([
-      fetchDuels(connection),
-      fetchBets(connection),
-      Promise.all(MARKETS.map(async (m) => [m, await latestMark(m as FeedMarket)] as const)).then((pairs) => {
-        const out = emptyMarks()
-        for (const [m, price] of pairs) out[m] = price
-        return out
+    const [rows, betRows] = await Promise.all([fetchDuels(connection), fetchBets(connection)])
+    const nextMarks = emptyMarks()
+    await Promise.all(
+      MARKETS.map(async (m) => {
+        try {
+          nextMarks[m] = await latestMark(m as FeedMarket)
+        } catch {
+          nextMarks[m] = 0
+        }
       }),
-    ])
+    )
     const now = Math.floor(Date.now() / 1000)
     const mapped = rows.map((row) => mapDuel(row, nextMarks, betRows, address, now))
     const mine = betRows
@@ -213,9 +217,9 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  const connect = useCallback(async () => {
-    const pick = wallet.wallets.find((item) => item.adapter.name === 'Phantom') ?? wallet.wallets.find((item) => item.adapter.name === 'Solflare')
-    if (!pick) throw new Error('Install Phantom or Solflare')
+  const connect = useCallback(async (name: WalletChoice) => {
+    const pick = wallet.wallets.find((item) => item.adapter.name === name)
+    if (!pick) throw new Error(`Install ${name}`)
     if (wallet.wallet?.adapter.name !== pick.adapter.name) wallet.select(pick.adapter.name)
     await pick.adapter.connect()
   }, [wallet])

@@ -68,7 +68,7 @@ pub fn handler(ctx: Context<PlaceBet>, amount: u64, side: u8) -> Result<()> {
 
     token::transfer(
         CpiContext::new(
-            ctx.accounts.token_program.to_account_info(),
+            ctx.accounts.token_program.key(),
             Transfer {
                 from: ctx.accounts.bettor_ata.to_account_info(),
                 to: ctx.accounts.escrow.to_account_info(),

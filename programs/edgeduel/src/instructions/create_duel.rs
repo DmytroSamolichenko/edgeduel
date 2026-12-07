@@ -53,7 +53,7 @@ pub fn handler(ctx: Context<CreateDuel>, stake: u64, market: u8, leverage: u8, d
 
     token::transfer(
         CpiContext::new(
-            ctx.accounts.token_program.to_account_info(),
+            ctx.accounts.token_program.key(),
             Transfer {
                 from: ctx.accounts.creator_ata.to_account_info(),
                 to: ctx.accounts.escrow.to_account_info(),

@@ -10,6 +10,7 @@ export function PnlText({ v, className = '' }: { v: number; className?: string }
 
 export function PhaseBadge({ d }: { d: Duel }) {
   if (d.phase === 'settled') return <span className="pill pill-done">Settled</span>
+  if (d.phase === 'waiting') return <span className="pill pill-open">Waiting</span>
   if (d.phase === 'upcoming') return <span className="pill pill-warn">Upcoming</span>
   return (
     <span className="live-tag">

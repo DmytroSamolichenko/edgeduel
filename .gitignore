@@ -29,3 +29,4 @@ test-ledger/
 keys/
 **/*-keypair.json
 docs/CODE_REVIEW.md
+CODE_REVIEW*.md

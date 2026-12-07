@@ -1,18 +1,26 @@
 # EdgeDuel
 
-Devnet demo of a 1v1 trading duel and a spectator pool. The screens were built before the hackathon. The program and the wiring to those screens were written for it.
+Devnet demo of a 1v1 trading duel and a spectator pool.
 
-Program id, once deployed: `5N3GDRNtZDYxVQZSVeej7YduiUqfJCQa1p3SQWri8HAB`.
+Program id, already deployed: `5N3GDRNtZDYxVQZSVeej7YduiUqfJCQa1p3SQWri8HAB`.
 
 The client uses public devnet (`https://api.devnet.solana.com`) and public Pyth Hermes. No extra RPC is required.
 
+## Run the demo
+
+The on-chain program is already on devnet. A fresh machine only needs the web app:
+
 ```bash
+cd web
 npm install
-npm run dev      # http://localhost:5173
-npm run build
-npx tsx tests/edgeduel.ts
+npm run dev
 ```
 
-`npm install` also patches `rpc-websockets` so the Pyth client can bundle. Do not pass `--ignore-scripts`.
+Open http://localhost:5173. Install Phantom or Solflare, switch that wallet to Devnet, and use Connect wallet to pick the extension. The wallet needs a little devnet SOL for fees. Test USDC comes from the balance chip in the header.
 
-The program keypair stays in `keys/edgeduel-keypair.json` and is not committed. Before the first `anchor build`, copy it to `target/deploy/edgeduel-keypair.json` so the address above does not change. Then `anchor deploy --provider.cluster devnet`.
+`npm install` patches `rpc-websockets` so the Pyth client can bundle. Do not pass `--ignore-scripts`.
+
+## Layout
+
+- `web` — the demo UI. This is the part to share and run.
+- `programs/edgeduel` — the Anchor program. Building it needs Rust, Solana CLI, and Anchor 1.2.2. The program keypair stays local and is not committed.
